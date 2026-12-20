@@ -9,8 +9,10 @@ metadata:
 
 # Convert documents to Markdown
 
-One wrapper, `scripts/converti.py`, picks the engine for every page. Everything runs on this Mac: no page, image
-or password leaves it, which is why it is safe for documents with patient data.
+One wrapper, `scripts/converti.py`, picks the engine for every page. The conversion runs on this Mac: no page, image
+or password is sent to any OCR service. What you then read from the Markdown enters this conversation like any file
+you read, so before reading a document with identifiable patient data, tell the user that its text would go to the
+model; the conversion alone keeps it on the Mac.
 
 ```bash
 S=~/.claude/skills/convert-documents-to-markdown/scripts/converti.py

@@ -3,8 +3,10 @@
 *[English version](README.en.md)*
 
 Skill per Claude Code che converte in Markdown PDF digitali, PDF scansionati, foto di pagine, documenti Office ed
-EPUB, **tutto sul Mac, senza rete**: nessuna pagina esce dal computer, quindi si può usare anche con documenti che
-contengono dati di pazienti.
+EPUB. **La conversione avviene tutta sul Mac, senza rete**: nessuna pagina viene mandata a servizi di OCR online.
+Attenzione però: quando in Claude Code chiedi a Claude di leggere il risultato, quel testo va ai server di Anthropic
+come il resto della conversazione. Per documenti con dati identificativi di pazienti usa lo script dal Terminale
+(più sotto, «Uso dal Terminale»): così resta tutto sul Mac.
 
 - Le pagine con uno strato di testo si convertono da quello (Docling), senza OCR.
 - Le pagine senza testo si leggono con l'OCR al livello scelto all'inizio: veloce, accurato oppure massimo.

@@ -3,8 +3,10 @@
 *[Versione italiana](README.md)*
 
 A Claude Code skill that converts born-digital PDFs, scanned PDFs, photos of pages, Office documents and EPUB to
-Markdown **entirely on the Mac, offline**: no page leaves the computer, so it can be used with documents that contain
-patient data.
+Markdown. **The conversion runs entirely on the Mac, offline**: no page is sent to an online OCR service. Note that
+when you then ask Claude to read the result in Claude Code, that text goes to Anthropic's servers like the rest of the
+conversation. For documents with identifiable patient data, run the script from the Terminal (see "Use from the
+Terminal" below): then everything stays on the Mac.
 
 - Pages with a text layer are converted from it (Docling), with no OCR.
 - Pages without text are read by OCR at the level chosen at the start: fast, accurate or maximum.
