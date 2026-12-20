@@ -1,83 +1,85 @@
 # convert-documents-to-markdown
 
-*[English version](README.en.md)*
+*[Versione italiana](README.it.md)*
 
-Skill per Claude Code che converte in Markdown PDF digitali, PDF scansionati, foto di pagine, documenti Office ed
-EPUB. **La conversione avviene tutta sul Mac, senza rete**: nessuna pagina viene mandata a servizi di OCR online.
-Attenzione però: quando in Claude Code chiedi a Claude di leggere il risultato, quel testo va ai server di Anthropic
-come il resto della conversazione. Per documenti con dati identificativi di pazienti usa lo script dal Terminale
-(più sotto, «Uso dal Terminale»): così resta tutto sul Mac.
+A Claude Code skill that converts born-digital PDFs, scanned PDFs, photos of pages, Office documents and EPUB to
+Markdown. **The conversion runs entirely on the Mac, offline**: no page is sent to an online OCR service. Note that
+when you then ask Claude to read the result in Claude Code, that text goes to Anthropic's servers like the rest of the
+conversation. For documents with identifiable patient data, run the script from the Terminal (see "Use from the
+Terminal" below): then everything stays on the Mac.
 
-- Le pagine con uno strato di testo si convertono da quello (Docling), senza OCR.
-- Le pagine senza testo si leggono con l'OCR al livello scelto all'inizio: veloce, accurato oppure massimo.
-- Al livello massimo quattro motori OCR leggono le stesse pagine; il testo di MinerU viene confrontato parola per
-  parola con le altre tre letture. Una scheda di controllo in cima al file dice che cosa è stato aggiunto, corretto o
-  segnalato. I numeri non vengono mai cambiati.
+- Pages with a text layer are converted from it (Docling), with no OCR.
+- Pages without text are read by OCR at the level chosen at the start: fast, accurate or maximum.
+- At the maximum level four OCR engines read the same pages and MinerU's text is compared word by word with the other
+  three readings. A control sheet at the top of the file says what was added, corrected or flagged. Numbers are never
+  changed.
 
-## Requisiti
+## Requirements
 
-- Mac con Apple silicon (M1 o successivo), macOS 14 o successivo; 16 GB di memoria consigliati (i motori lavorano uno
-  alla volta).
-- Circa 15 GB liberi: quattro ambienti Python e circa 9 GB di modelli, scaricati una volta sola.
-- [Claude Code](https://docs.claude.com/en/docs/claude-code); per installare: rete, [uv](https://docs.astral.sh/uv/)
-  e poppler (l'installatore li prende con Homebrew se mancano); Node.js 20+ solo per Word, PowerPoint ed Excel.
+- A Mac with Apple silicon (M1 or later), macOS 14 or later; 16 GB of memory recommended (the engines run one at a
+  time).
+- About 15 GB free: four Python environments and about 9 GB of models, downloaded once.
+- [Claude Code](https://docs.claude.com/en/docs/claude-code); to install: network, [uv](https://docs.astral.sh/uv/)
+  and poppler (the installer gets them with Homebrew if missing); Node.js 20+ only for Word, PowerPoint and Excel.
 
-## Installazione
+## Installation
 
-1. Scarica questa cartella.
-2. Doppio clic su `installa.command` (la prima volta: tasto destro > Apri).
+1. Download this folder.
+2. Double-click `installa.command` (the first time: right-click > Open).
 
-L'installatore copia la skill in `~/.claude/skills/convert-documents-to-markdown`, crea gli ambienti con le versioni
-fissate nei file `requisiti-*.txt`, scarica i modelli e fa una prova finale senza rete. Una versione precedente va in
-`~/.claude/skills-vecchie` con la data. Per installare senza Marker (vedi la licenza dei suoi modelli in
-`THIRD_PARTY_LICENSES.md`): `SENZA_MARKER=1 ./installa.command`; il livello massimo userà le altre tre letture e la
-scheda di controllo lo dirà.
+The installer copies the skill to `~/.claude/skills/convert-documents-to-markdown`, creates the environments with the
+versions pinned in `requisiti-*.txt`, downloads the models and runs a final offline test. A previous version is moved
+to `~/.claude/skills-vecchie` with the date. To install without Marker (see the licence of its models in
+`THIRD_PARTY_LICENSES.md`): `SENZA_MARKER=1 ./installa.command`; the maximum level then uses the other three readings
+and the control sheet says so.
 
-## Uso in Claude Code
+## Use in Claude Code
 
-Basta chiedere, per esempio: «converti in Markdown questo PDF», «leggimi questa scansione», «estrai il testo da
-queste foto». La skill guarda prima le pagine:
+Just ask, for example: "convert this PDF to Markdown", "read this scan", "extract the text from these photos". The
+skill looks at the pages first:
 
-- se nessuna pagina va letta con l'OCR converte subito, senza domande;
-- altrimenti fa due domande, una sola volta all'inizio, con il tempo previsto per ogni livello:
-  - «Come leggo le N pagine scansionate?» **Accurata** (consigliata), **Veloce**, **Massima**;
-  - «Nel livello massimo, quando i motori non concordano?» **Correggi in modo prudente** oppure **Solo segnala**.
+- if no page needs OCR it converts straight away, without questions;
+- otherwise it asks two questions, once, at the start, with the expected time of each level:
+  - "How should I read the N scanned pages?" **Accurate** (recommended), **Fast**, **Maximum**;
+  - "At the maximum level, when the engines disagree?" **Correct cautiously** or **Only flag**.
 
-Se nella richiesta il livello o il modo sono già detti («con la massima precisione», «solo segnala»), quella domanda
-non viene fatta.
+If the request already names the level or the mode ("with maximum accuracy", "only flag"), that question is skipped.
+The questions follow the user's language (the skill was written for an Italian user).
 
-## Uso dal Terminale
+## Use from the Terminal
 
 ```bash
 S=~/.claude/skills/convert-documents-to-markdown/scripts/converti.py
-python3 $S documento.pdf --analizza                       # quali pagine vanno lette con l'OCR, tempi previsti
-python3 $S documento.pdf -o documento.md                  # livello accurato (predefinito)
-python3 $S scansione.pdf -o s.md --livello massima --modo correggi
-python3 $S a.pdf b.heic c.docx --outdir cartella/         # più file insieme
+python3 $S document.pdf --analizza                        # which pages need OCR, expected times
+python3 $S document.pdf -o document.md                    # accurate level (default)
+python3 $S scan.pdf -o s.md --livello massima --modo correggi
+python3 $S a.pdf b.heic c.docx --outdir folder/           # several files at once
 ```
 
-## I tre livelli (solo per le pagine lette con l'OCR)
+The options keep their Italian names: `--livello veloce|accurata|massima`, `--modo correggi|segnala`.
 
-| Livello | Motori | Tempo per pagina | Che cosa produce |
+## The three levels (pages read by OCR only)
+
+| Level | Engines | Time per page | Output |
 |---|---|---|---|
-| Veloce | Docling + RapidOCR | circa 5 s | testo letto con l'OCR |
-| Accurata | MinerU 4.4.6 più una seconda lettura con Docling + RapidOCR | circa 30 s | figure salvate con il testo che contengono; elenco finale dei passi che MinerU può aver saltato |
-| Massima | MinerU, Docling + RapidOCR, LightOnOCR-2, Marker, uno dopo l'altro | 1,5-2 min, figure comprese | scheda di controllo; segni ⚠N; passi mancanti aggiunti in blocchi marcati |
+| Fast (`veloce`) | Docling + RapidOCR | about 5 s | text read by OCR |
+| Accurate (`accurata`) | MinerU 4.4.6 plus a second reading by Docling + RapidOCR | about 30 s | figures saved with the text inside them; a final list of passages MinerU may have skipped |
+| Maximum (`massima`) | MinerU, Docling + RapidOCR, LightOnOCR-2, Marker, one after the other | 1.5-2 min, figures included | control sheet; ⚠N marks; missing passages added as marked blocks |
 
-Regole del livello massimo, tarate per sbagliare il meno possibile:
+Rules of the maximum level, tuned to make as few mistakes as possible:
 
-- un passo di almeno 6 parole che due letture concordi riportano e che manca nel testo di MinerU viene aggiunto
-  come blocco marcato (modo «correggi») oppure segnato con ⚠N (modo «solo segnala»); un passo visto da una sola
-  lettura finisce solo nella scheda;
-- un accento mancante si aggiunge solo se due letture concordano; gli accenti non si tolgono mai; parole che
-  differiscono solo per l'accento (e/è, si/sì, da/dà...) restano come sono;
-- numeri, unità di misura e simboli non si cambiano mai: un numero che nessuna lettura conferma, oppure che due
-  letture leggono in un altro modo, riceve ⚠N con le altre letture nella scheda;
-- un passo del testo di MinerU che nessuna lettura conferma riceve ⚠N ma non viene tolto;
-- il testo dentro le figure viene letto da tre motori; sotto la figura va la lettura più concorde, con i numeri letti
-  in modo diverso, ma solo se almeno due letture concordano almeno in parte: una lettura isolata non cambia nulla.
+- a passage of at least 6 words that two concordant readings have and MinerU's text lacks is added as a marked block
+  (mode `correggi`) or marked ⚠N (mode `segnala`); a passage seen by one reading only goes to the sheet alone;
+- a missing accent is added only when two readings agree; accents are never removed; words that differ only by an
+  accent (Italian e/è, si/sì, da/dà...) are left as they are;
+- numbers, units and symbols are never changed: a number no reading confirms, or that two readings read otherwise,
+  gets ⚠N with the other readings in the sheet;
+- a passage of MinerU's text that no reading confirms gets ⚠N and is never removed;
+- the text inside figures is read by three engines; the most concordant reading goes under the figure, with the
+  numbers the engines read differently, but only when at least two readings agree at least in part: a reading on
+  its own changes nothing.
 
-Esempio di scheda, prodotta dalla skill su dati di prova inventati:
+The control sheet and the marks are written in Italian. An example, made by the skill from invented test data:
 
 ```markdown
 ## Scheda di controllo
@@ -107,32 +109,33 @@ Esempio di scheda, prodotta dalla skill su dati di prova inventati:
 - p. 3: attivita → attività (LightOnOCR-2, RapidOCR)
 ```
 
-Nel testo il numero dubbio diventa `58⚠1` e il passo aggiunto è un blocco citato che comincia con
-«**Passo mancante aggiunto**» (per una riga di tabella, subito sotto la tabella: «**Riga mancante nella tabella
-sopra**»).
+In the text the doubtful number becomes `58⚠1` (two readings saw 68) and the added passage is a quote block that
+starts with «**Passo mancante aggiunto**» ("missing passage added"; for a table row, right under the table:
+«**Riga mancante nella tabella sopra**», "row missing from the table above").
 
-## Altri formati
+## Other formats
 
-Word, PowerPoint, Excel, OpenDocument, RTF, EPUB e CSV si convertono con AnyDoc. Le foto HEIC dell'iPhone vengono
-trasformate in PNG prima della lettura. I PDF vengono sempre controllati su una copia: restrizioni tolte, struttura
-danneggiata ricostruita, password chiesta in una finestra sul Mac, testo recuperato da un PDF troncato.
+Word, PowerPoint, Excel, OpenDocument, RTF, EPUB and CSV are converted with AnyDoc. iPhone HEIC photos are converted
+to PNG before reading. PDFs are always checked on a copy: restrictions removed, a damaged structure rebuilt, a
+password asked in a dialog on the Mac, the text of a truncated PDF salvaged.
 
-## Limiti
+## Limits
 
-- Solo macOS su Apple silicon.
-- L'OCR può sbagliare anche quando tutti i motori concordano: dosi, valori soglia e classi di raccomandazione vanno
-  controllati sulla pagina originale.
-- Provata su articoli scientifici e linee guida in italiano e in inglese (66 pagine scansionate); non provata su
-  testo scritto a mano.
-- Il livello massimo è lento: un articolo scansionato di 8 pagine con 11 figure ha richiesto 16 minuti su un Mac
-  con M2 e 16 GB (il motore più grande ha usato 3,4 GB di memoria).
+- macOS on Apple silicon only.
+- OCR can be wrong even when all the engines agree: check doses, cut-offs and classes of recommendation on the
+  original page.
+- Tested on scientific articles and clinical guidelines in Italian and English (66 scanned pages); not tested on
+  handwriting.
+- The maximum level is slow: a scanned 8-page article with 11 figures took 16 minutes on a Mac with an M2 and
+  16 GB (the largest engine used 3.4 GB of memory).
 
-## Come è stata provata
+## How it was tested
 
-Metodo, risultati e limiti del banco di prova: [docs/banco-di-prova.md](docs/banco-di-prova.md).
+Method, results and limits of the test bench (in Italian): [docs/banco-di-prova.md](docs/banco-di-prova.md); the
+data are in `docs/dati/`.
 
-## Licenza
+## Licence
 
-Il codice di questa skill è distribuito con licenza Apache-2.0 (`LICENSE`). I motori vengono installati dalle loro
-fonti ufficiali con le loro licenze: vedi `THIRD_PARTY_LICENSES.md`, in particolare le condizioni di MinerU e dei
-modelli di Marker.
+The code of this skill is released under the Apache-2.0 licence (`LICENSE`). The engines are installed from their
+official sources under their own licences: see `THIRD_PARTY_LICENSES.md`, in particular the conditions of MinerU and
+of Marker's models.
