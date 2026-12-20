@@ -1,4 +1,4 @@
-"""Marker with OCR forced, page by page: marker_pagine.py OUT.json IN [IN ...] -> {IN: {page: Markdown}}.
+"""Marker with OCR forced, page by page: marker_pages.py OUT.json IN [IN ...] -> {IN: {page: Markdown}}.
 Runs with the skill's .venv-marker Python; models only from the local cache; images are not extracted.
 Exit 1 if no input could be read."""
 import json
@@ -8,7 +8,7 @@ import sys
 for _k in ("HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE", "HF_HUB_DISABLE_TELEMETRY", "DO_NOT_TRACK"):
     os.environ.setdefault(_k, "1")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from lettori import dividi_marker  # noqa: E402  (standard library only)
+from readers import split_marker  # noqa: E402  (standard library only)
 
 
 def converter():
@@ -27,7 +27,7 @@ def main(argv):
     conv, res, ok = converter(), {}, 0
     for f in files:
         try:
-            res[f] = {str(k): v for k, v in dividi_marker(conv(f).markdown).items()}
+            res[f] = {str(k): v for k, v in split_marker(conv(f).markdown).items()}
             ok += 1
         except Exception as e:   # one unreadable crop must not lose the others
             print(f"{os.path.basename(f)}: {type(e).__name__}: {str(e)[:200]}", file=sys.stderr)

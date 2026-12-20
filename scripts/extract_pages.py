@@ -1,4 +1,4 @@
-"""Copy some pages of a PDF into a new PDF: estrai_pagine.py IN OUT 2,3,5 (pages numbered from 1).
+"""Copy some pages of a PDF into a new PDF: extract_pages.py IN OUT 2,3,5 (pages numbered from 1).
 Runs with the skill's .venv Python (pypdfium2, installed with Docling)."""
 import sys
 

@@ -2,16 +2,16 @@
 """Pre-flight check and repair of one PDF before conversion (run with the skill's .venv: pypdfium2,
 BSD-3/Apache-2.0). The original file is never modified: a repaired copy is written only when needed.
 
-Usage: ripara_pdf.py SRC COPY
+Usage: repair_pdf.py SRC COPY
 A password, when one is needed, comes on standard input (never on the command line, never printed).
-Prints one JSON line: {"stato": ..., "pagine": n, "copia": COPY or null, "cifrato": bool, "errore": ...}
-  integro          opens normally, no copy needed
-  sbloccato        copy and print restrictions only (owner password): copy written without them
-  ricostruito      damaged internal structure (cross-reference table): copy rebuilt by PDFium
-  decifrato        opened with the password given on stdin: copy written without encryption
-  password         an opening password is needed
-  password_errata  the password given on stdin is wrong
-  illeggibile      no page can be opened (truncated download or corrupt file)
+Prints one JSON line: {"status": ..., "pages": n, "copy": COPY or null, "encrypted": bool, "error": ...}
+  intact          opens normally, no copy needed
+  unlocked        copy and print restrictions only (owner password): copy written without them
+  rebuilt         damaged internal structure (cross-reference table): copy rebuilt by PDFium
+  decrypted       opened with the password given on stdin: copy written without encryption
+  password        an opening password is needed
+  wrong_password  the password given on stdin is wrong
+  unreadable      no page can be opened (truncated download or corrupt file)
 """
 import json
 import os
@@ -40,27 +40,27 @@ def structure_ok(path):
 
 def main(src, copy):
     pw = sys.stdin.read().rstrip("\r\n") if not sys.stdin.isatty() else ""
-    rec = {"stato": "integro", "pagine": None, "copia": None, "cifrato": False, "errore": ""}
+    rec = {"status": "intact", "pages": None, "copy": None, "encrypted": False, "error": ""}
     try:
         pdf = pdfium.PdfDocument(src, password=pw or None)
     except pdfium.PdfiumError as e:
         msg = str(e)
-        rec["stato"] = ("password_errata" if pw else "password") if "password" in msg.lower() else "illeggibile"
-        rec["errore"] = msg[:200]
+        rec["status"] = ("wrong_password" if pw else "password") if "password" in msg.lower() else "unreadable"
+        rec["error"] = msg[:200]
         print(json.dumps(rec))
         return 0
     try:
-        rec["pagine"] = len(pdf)
-        rec["cifrato"] = pdfium.raw.FPDF_GetSecurityHandlerRevision(pdf.raw) != -1
+        rec["pages"] = len(pdf)
+        rec["encrypted"] = pdfium.raw.FPDF_GetSecurityHandlerRevision(pdf.raw) != -1
         damaged = not structure_ok(src)
-        if rec["pagine"] == 0:
-            rec["stato"] = "illeggibile"
-        elif rec["cifrato"] or damaged:
+        if rec["pages"] == 0:
+            rec["status"] = "unreadable"
+        elif rec["encrypted"] or damaged:
             pdf.save(copy, flags=pdfium.raw.FPDF_REMOVE_SECURITY)
-            rec["copia"] = copy
-            rec["stato"] = "decifrato" if pw else "sbloccato" if rec["cifrato"] else "ricostruito"
+            rec["copy"] = copy
+            rec["status"] = "decrypted" if pw else "unlocked" if rec["encrypted"] else "rebuilt"
     except Exception as e:   # a copy that cannot be written leaves the original path in use
-        rec["errore"] = f"{type(e).__name__}: {str(e)[:150]}"
+        rec["error"] = f"{type(e).__name__}: {str(e)[:150]}"
     finally:
         pdf.close()
     print(json.dumps(rec))
@@ -69,6 +69,6 @@ def main(src, copy):
 
 if __name__ == "__main__":
     if len(sys.argv) != 3:
-        print("usage: ripara_pdf.py SRC COPY", file=sys.stderr)
+        print("usage: repair_pdf.py SRC COPY", file=sys.stderr)
         sys.exit(2)
     sys.exit(main(sys.argv[1], sys.argv[2]))

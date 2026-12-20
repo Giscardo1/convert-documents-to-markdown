@@ -17,7 +17,7 @@ means) or when the user asks how the skill was tested. The workflow itself is in
 
 ## Pages read by OCR
 
-| Engine | Role | Notes from the tests (66 scanned pages, 12 engines compared) |
+| Engine | Role | Notes from the tests (66 simulated scan pages, 12 engines compared) |
 |---|---|---|
 | MinerU 4.4.6, standard tier (layout and OCR models plus the MinerU2.5-Pro 1.2B vision-language model, `.venv-mineru`, models in `~/.mineru/models`, about 2 GB) | accurate level; guide text of the maximum level | most accurate text of the engines (articles: median 4-gram recall 0.998, against 0.962 for Docling + RapidOCR); every ≥ ≤ ± kept; 95% of Italian accented words; silently skipped one checklist question in one guideline (caught by the second reading) |
 | Docling + RapidOCR (PP-OCRv5 Latin, ONNX) | fast level; second reading of the accurate level; one reading of the maximum level; fallback | about 5 s per page; drops a few lines and misreads superscripts more often |
@@ -27,17 +27,17 @@ means) or when the user asks how the skill was tested. The workflow itself is in
 - Figures found by MinerU are saved beside the Markdown (`out_figure/`, or `out_pN-M_figure/` for a stretch of a PDF
   with both kinds of pages) and the text inside each one is quoted under it.
 - The second reading of the accurate level lists, under `## Text that may be missing above (second OCR check)`, the
-  passages it read that are missing from MinerU's text, with their page; on 66 pages it flagged the skipped question,
+  passages it read that are missing from MinerU's text, with their page; on the 66 pages it flagged the skipped question,
   2 running heads, a copyright line and a keyword line.
 
 ## The maximum level in detail
 
-- `scripts/lettori.py` runs the four readers as separate processes, one after the other (16 GB of memory), offline,
+- `scripts/readers.py` runs the four readers as separate processes, one after the other (16 GB of memory), offline,
   and keeps each reading in a cache keyed by the file's SHA-256 (a document is never read twice in one run).
-- `scripts/allinea.py` aligns the guide with each reading word by word (normalised words: accents and case kept for
+- `scripts/align.py` aligns the guide with each reading word by word (normalised words: accents and case kept for
   words, numbers normalised so that 0,05 = 0.05 and 1–3 = 1-3; LaTeX symbols read as the signs they stand for).
-- `scripts/riconcilia.py` applies the four rules (passages missing from the guide, accents, numbers, passages no
-  reading confirms) with the thresholds in `SOGLIE`; `scripts/figure.py` chooses the figure text; `scripts/scheda.py`
+- `scripts/reconcile.py` applies the four rules (passages missing from the guide, accents, numbers, passages no
+  reading confirms) with the thresholds in `THRESHOLDS`; `scripts/figure.py` chooses the figure text; `scripts/control_sheet.py`
   writes the control sheet.
 - A passage already present elsewhere in the guide (an engine read the columns in another order) is never added; a
   running head found on another page of the same reading is never added.

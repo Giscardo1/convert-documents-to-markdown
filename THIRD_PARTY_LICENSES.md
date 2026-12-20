@@ -1,7 +1,7 @@
 # Third-party software and models
 
 This repository contains only the wrapper code (Apache-2.0, see `LICENSE`). None of the engines below is
-redistributed here: `installa.command` installs each one from its official source (PyPI, npm, Hugging Face) into the
+redistributed here: `install.command` installs each one from its official source (PyPI, npm, Hugging Face) into the
 skill's own environments, and each stays under its own licence. Check those licences before any commercial use:
 two of them have conditions beyond their base licence.
 
@@ -21,9 +21,9 @@ two of them have conditions beyond their base licence.
 | AnyDoc (Firecrawl) | 0.2.5 | Office formats, EPUB, CSV; fallback | MIT | needs Node.js |
 | pypdfium2 (PDFium) | 5.15.2 | PDF checks and page extraction | BSD-3-Clause and Apache-2.0 | none |
 | poppler (pdftotext, pdfinfo, pdfimages) | system | page check | GPL-2.0 or later | used as separate programs, not linked |
-| PyTorch, Transformers and the other dependencies | pinned in `requisiti-*.txt` | engines | their own licences (mostly BSD, MIT, Apache-2.0) | see each package's metadata |
+| PyTorch, Transformers and the other dependencies | pinned in `requirements-*.txt` | engines | their own licences (mostly BSD, MIT, Apache-2.0) | see each package's metadata |
 
-If the Indra OCR condition applies to you, install without Marker (`SENZA_MARKER=1 ./installa.command`; on an existing
+If the Indra OCR condition applies to you, install without Marker (`NO_MARKER=1 ./install.command`; on an existing
 installation run it again the same way, then delete the skill's `.venv-marker` folder and the `datalab-to/indra-ocr`
 model from the Hugging Face cache): the maximum level then runs with the other three readings, which are enough for
 its rules (each change needs two concordant readings); the control sheet says that Marker is not installed and the

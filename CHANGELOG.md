@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.1.0 - 2026-12-20
+
+- Everything in English: options, messages, control sheet, marks in the text, file names, code and documentation
+  (the Italian README is kept as `README.it.md`). The behaviour and the thresholds are unchanged.
+- Renamed options: `--livello veloce|accurata|massima` -> `--level fast|accurate|maximum`, `--modo correggi|segnala`
+  -> `--mode fix|flag`, `--veloce` -> `--fast`, `--analizza` -> `--analyze`, `--tieni-letture` -> `--keep-readings`,
+  `--senza-immagini` -> `--no-images`, `--senza-testo-figure` -> `--no-figure-text`, `--senza-verifica` ->
+  `--no-check`. The JSON keys of `--analyze` are English (`kind`, `pages`, `ocr_pages`, `existing_ocr_pages`,
+  `text_pages`, `estimate_seconds`, `error`).
+- Renamed files and variables: `scripts/converti.py` -> `scripts/convert.py` (and the other scripts),
+  `installa.command` -> `install.command`, `requisiti-*.txt` -> `requirements-*.txt`, `SENZA_MARKER=1` ->
+  `NO_MARKER=1`, `CONVERTI_NO_DIALOG` -> `CONVERT_NO_DIALOG`; a previous installation now goes to
+  `~/.claude/skills-old`.
+- The test bench report is now `docs/test-bench.md`, with its data in `docs/data/`.
+- Readings kept by version 2.0 with `--tieni-letture` (Italian keys) are read again instead of being reused half-empty.
+
 ## 2.0.0 - 2026-12-20
 
 - Page check: every PDF page is classified (text layer, no text, scan with the scanner's OCR layer); pages with a

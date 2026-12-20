@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""MinerU Markdown -> final Markdown, for converti.py (runs with the skill's .venv: Pillow, numpy, rapidocr).
+"""MinerU Markdown -> final Markdown, for convert.py (runs with the skill's .venv: Pillow, numpy, rapidocr).
 
-  mineru_post.py IN.md OUT.md [--immagini DIR [--link PREFIX]] [--senza-immagini] [--senza-testo-figure]
-  mineru_post.py IN.md -      [--senza-testo-figure]          (Markdown to stdout, figures not saved)
+  mineru_post.py IN.md OUT.md [--images DIR [--link PREFIX]] [--no-images] [--no-figure-text]
+  mineru_post.py IN.md -      [--no-figure-text]          (Markdown to stdout, figures not saved)
 
 MinerU writes every figure as a base64 image inside the Markdown (megabytes of text). Here:
 - each figure is saved as a file in DIR (default: <OUT folder>/<OUT name>_figure/) and linked as PREFIX/figure_NN
-  (default: DIR relative to OUT); with OUT '-' or --senza-immagini an HTML comment marks its place instead;
+  (default: DIR relative to OUT); with OUT '-' or --no-images an HTML comment marks its place instead;
 - the text inside each figure (flowcharts, charts, algorithms), which MinerU leaves inside the picture, is read on
   this Mac with RapidOCR (PP-OCRv5 Latin, ONNX) and written right under the figure, one line per box of the diagram
   (OCR comparison of 19-20/12/2026, ESC 2020 pages: words found 0.65 -> 0.92, Figure 9 flowchart 0 -> 0.69,
   numbers of the SCORE chart 0.22 -> 0.85).
-One JSON line on stdout (or stderr with OUT '-'): {"figure", "figure_con_testo", "parole_figure", "secondi", "nota"}.
+One JSON line on stdout (or stderr with OUT '-'): {"figures", "figures_with_text", "figure_words", "seconds", "remark"}.
 """
 import base64
 import io
@@ -42,7 +42,7 @@ def engine():
         rec = os.path.join(d, "latin_PP-OCRv5_rec_mobile.onnx")
         cls = os.path.join(d, "ch_ppocr_mobile_v2.0_cls_mobile.onnx")
         if not det or not os.path.exists(rec):
-            raise FileNotFoundError(f"RapidOCR Latin models missing in {d}: run installa-skill.command again")
+            raise FileNotFoundError(f"RapidOCR Latin models missing in {d}: run the skill's install.command again")
         params = {"Det.model_path": det, "Rec.model_path": rec, "Global.log_level": "warning"}
         if os.path.exists(cls):
             params["Cls.model_path"] = cls
@@ -131,15 +131,15 @@ def md_line(s):
 def process(md, img_dir=None, rel_dir=None, with_text=True):
     """Returns (markdown, stats). img_dir None: figures not saved, a comment marks their place."""
     from PIL import Image
-    stats = {"figure": 0, "figure_con_testo": 0, "parole_figure": 0, "nota": None}
+    stats = {"figures": 0, "figures_with_text": 0, "figure_words": 0, "remark": None}
     if img_dir and os.path.isdir(img_dir) and IMG.search(md):   # figures of an earlier run of the same file
         for f in os.listdir(img_dir):
             if re.fullmatch(r"figure_\d{2,}\.(webp|png|jpg|gif|bmp)", f):
                 os.remove(os.path.join(img_dir, f))
 
     def rep(m):
-        stats["figure"] += 1
-        n = stats["figure"]
+        stats["figures"] += 1
+        n = stats["figures"]
         raw = base64.b64decode(re.sub(r"\s+", "", m.group(3)))
         ext = m.group(2).lower().replace("jpeg", "jpg")
         if img_dir:
@@ -154,14 +154,14 @@ def process(md, img_dir=None, rel_dir=None, with_text=True):
             try:
                 found = figure_text(Image.open(io.BytesIO(raw)))
             except FileNotFoundError as e:
-                stats["nota"] = str(e)
+                stats["remark"] = str(e)
                 found = []
             except Exception as e:   # the figure text is optional: never lose the document for it
-                stats["nota"] = f"figure text skipped ({type(e).__name__}: {e})"[:200]
+                stats["remark"] = f"figure text skipped ({type(e).__name__}: {e})"[:200]
                 found = []
             if found:
-                stats["figure_con_testo"] += 1
-                stats["parole_figure"] += sum(len(x.split()) for x in found)
+                stats["figures_with_text"] += 1
+                stats["figure_words"] += sum(len(x.split()) for x in found)
                 out += ("\n\n> *Text inside figure " + str(n) + " (automatic OCR, one line per box; check it on "
                         "the figure):*\n" + "\n".join("> " + md_line(x) for x in found))
         return out
@@ -179,10 +179,10 @@ def option(argv, name):
 
 
 def main(argv):
-    with_text = "--senza-testo-figure" not in argv
-    save = "--senza-immagini" not in argv
-    argv = [a for a in argv if a not in ("--senza-testo-figure", "--senza-immagini")]
-    img_dir, argv = option(argv, "--immagini")
+    with_text = "--no-figure-text" not in argv
+    save = "--no-images" not in argv
+    argv = [a for a in argv if a not in ("--no-figure-text", "--no-images")]
+    img_dir, argv = option(argv, "--images")
     link, argv = option(argv, "--link")
     if len(argv) != 2:
         print(__doc__, file=sys.stderr)
@@ -205,7 +205,7 @@ def main(argv):
         with open(dst, "w", encoding="utf-8") as f:
             f.write(out)
         sink = sys.stdout
-    stats["secondi"] = round(time.perf_counter() - t0, 1)
+    stats["seconds"] = round(time.perf_counter() - t0, 1)
     print(json.dumps(stats, ensure_ascii=False), file=sink, flush=True)
     return 0
 

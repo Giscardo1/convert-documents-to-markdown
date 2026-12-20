@@ -1,51 +1,51 @@
 """Document -> Markdown on this Mac, with the tools chosen in the comparisons of 19-20/12/2026
-(summarised in references/dettagli.md; the test bench of the maximum level is in docs/banco-di-prova.md).
+(summarised in references/details.md; the test bench of the maximum level is in docs/test-bench.md).
 
 Usage:
-  python3 converti.py DOCUMENT [-o OUTPUT.md] [--livello veloce|accurata|massima] [--modo correggi|segnala]
-                      [--ocr auto|off|force] [--senza-immagini] [--senza-verifica] [--tieni-letture]
-  python3 converti.py DOC1 DOC2 ... --outdir DIR [...]   (models loaded once)
-  python3 converti.py DOC ... --analizza   (one JSON line per document: pages to read by OCR, seconds per level)
+  python3 convert.py DOCUMENT [-o OUTPUT.md] [--level fast|accurate|maximum] [--mode fix|flag]
+                     [--ocr auto|off|force] [--no-images] [--no-check] [--keep-readings]
+  python3 convert.py DOC1 DOC2 ... --outdir DIR [...]   (models loaded once)
+  python3 convert.py DOC ... --analyze   (one JSON line per document: pages to read by OCR, seconds per level)
 
-Pages   Every PDF page is checked first (scripts/pagine.py): a page with a usable text layer is converted from that
+Pages   Every PDF page is checked first (scripts/pages.py): a page with a usable text layer is converted from that
         layer, with no OCR; a page without one (fewer than 10 words) is read by OCR; a full-page image carrying a
         text layer (a scan with the scanner's own OCR) keeps that layer at the fast level and is read again by OCR
         at the accurate and maximum levels. A PDF with both kinds is split into stretches of consecutive pages,
         each converted its own way, then joined in page order (an HTML comment names each stretch). A PDF with no
         page to read by OCR is converted exactly as before.
-Levels  for the pages read by OCR (--livello, default accurata; --veloce is --livello veloce):
-        veloce    Docling + RapidOCR, about 5 s per page; born-digital PDFs with the AnyDoc chain, as before.
-        accurata  MinerU 4.4.6 with a second, independent reading (Docling + RapidOCR) that lists the passages
+Levels  for the pages read by OCR (--level, default accurate; --fast is --level fast):
+        fast      Docling + RapidOCR, about 5 s per page; born-digital PDFs with the AnyDoc chain, as before.
+        accurate  MinerU 4.4.6 with a second, independent reading (Docling + RapidOCR) that lists the passages
                   MinerU may have skipped; about 30 s per page.
-        massima   four readings one after the other (MinerU, Docling + RapidOCR, LightOnOCR-2, Marker; scripts/
-                  massima.py), aligned word by word against MinerU's text: a passage of 6+ words seen by two readings
+        maximum   four readings one after the other (MinerU, Docling + RapidOCR, LightOnOCR-2, Marker; scripts/
+                  maximum.py), aligned word by word against MinerU's text: a passage of 6+ words seen by two readings
                   and missing from it, an accent missing in it, a number no reading confirms are added or marked
-                  (--modo correggi) or only marked with ⚠N (--modo segnala, the default); numbers, units and symbols
-                  are never changed; a control sheet in Italian at the top says what was done and where to look.
+                  (--mode fix) or only marked with ⚠N (--mode flag, the default); numbers, units and symbols
+                  are never changed; a control sheet at the top says what was done and where to look.
                   About 1.5-2 min per page. Exit code 5 if a reading failed (the output is still written).
 PDF     Born-digital: Docling 2.159.1, local and offline (layout and TableFormer models in the local cache): best
         text, tables and headings among the 8 free tools tested on 29 documents (articles and guidelines).
         Scans: MinerU 4.4.6 at the accurate level, standard tier (layout and OCR models plus the MinerU2.5-Pro 1.2B
         vision-language model, all local and offline), the best of the free OCR engines compared on scanned pages;
         its figures are saved beside the Markdown (OUTPUT_figure/, OUTPUT_pN-M_figure/ for a stretch) and the text
-        inside each figure is read with RapidOCR and quoted under it (--senza-verifica skips the second reading).
+        inside each figure is read with RapidOCR and quoted under it (--no-check skips the second reading).
         --ocr overrides the page check: off text layer only, auto Docling + RapidOCR on the image areas, force OCR
         of every page at the chosen level. Never a cloud OCR.
         If MinerU is missing or fails: Docling with full-page RapidOCR. If Docling is missing or fails:
         AnyDoc 0.2.5 + de-hyphenation; if AnyDoc fails: pdftotext.
-        Before converting, every PDF is checked (scripts/ripara_pdf.py, PDFium), always on a copy:
+        Before converting, every PDF is checked (scripts/repair_pdf.py, PDFium), always on a copy:
           copy/print restrictions are removed; a damaged internal structure is rebuilt;
           an opening password is asked in a dialog on this Mac (it never leaves the Mac, never printed);
           a PDF that no program can open (truncated download) gets an emergency salvage of the text
-          of its surviving pages (scripts/scavo_pdf.py): plain text, flagged at the top, exit code 4.
+          of its surviving pages (scripts/salvage_pdf.py): plain text, flagged at the top, exit code 4.
 Images  .png .jpg .jpeg: like scans at the chosen level. .heic .heif (iPhone photos) are converted to PNG with sips
         first; .tif .tiff .bmp .webp too at the accurate and maximum levels (Docling + RapidOCR reads them directly
-        at the fast level). --senza-immagini: figures not saved (an HTML comment marks their place).
+        at the fast level). --no-images: figures not saved (an HTML comment marks their place).
 Others  .doc .docx .odt .rtf .epub .ppt .pptx .odp .xls .xlsx .ods .csv ...: AnyDoc 0.2.5, as before.
 Exit codes: 0 converted, 1 could not convert, 2 usage error, 3 OCR needed but not available,
             4 only part of the text converted (damaged or incomplete PDF, or a stretch that failed; output written,
             flagged), 5 maximum level done with one reading missing (output written, the control sheet says which).
-Set CONVERTI_NO_DIALOG=1 to never show the password dialog (protected PDFs are then reported, not converted).
+Set CONVERT_NO_DIALOG=1 to never show the password dialog (protected PDFs are then reported, not converted).
 """
 import argparse
 import html
@@ -60,12 +60,12 @@ import tempfile
 import time
 from collections import Counter
 
-import pagine
+import pages
 
 SKILL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VENV_PY = os.path.join(SKILL, ".venv", "bin", "python")
 HELPER = os.path.join(SKILL, "scripts", "docling_md.py")
-REPAIR = os.path.join(SKILL, "scripts", "ripara_pdf.py")
+REPAIR = os.path.join(SKILL, "scripts", "repair_pdf.py")
 DOCLING = "Docling 2.159.1"
 ANYDOC = ["npx", "--prefer-offline", "-y", "@firecrawl/anydoc@0.2.5"]   # local copy first: no 70 s wait offline
 MIN_WORDS = 50   # AnyDoc fallback: a flagged page with at least this many words has real text
@@ -79,7 +79,7 @@ PDFTOTEXT = shutil.which("pdftotext") or next(
 
 
 def log(msg):
-    print(f"converti: {msg}", file=sys.stderr)
+    print(f"convert: {msg}", file=sys.stderr)
 
 
 # ---------------------------------------------------------------- AnyDoc chain (19/12/2026; the de-hyphenation,
@@ -174,16 +174,16 @@ def anydoc_chain(src, is_pdf):
 
 # ---------------------------------------------------------------- PDF check, password, emergency salvage (19/12/2026)
 def ask_password(name, wrong):
-    """Password dialog on this Mac. The password goes straight to ripara_pdf.py on stdin: never printed or logged."""
-    if sys.platform != "darwin" or os.environ.get("CONVERTI_NO_DIALOG"):
+    """Password dialog on this Mac. The password goes straight to repair_pdf.py on stdin: never printed or logged."""
+    if sys.platform != "darwin" or os.environ.get("CONVERT_NO_DIALOG"):
         return None
 
     def q(s):
         return s.replace("\\", "\\\\").replace('"', '\\"')
-    msg = (f"Il PDF «{name}» è protetto da password." + (" La password non era giusta: riprovi." if wrong else "")
-           + " La password resta su questo Mac.")
-    script = (f'set r to display dialog "{q(msg)}" default answer "" with hidden answer with title "converti.py" '
-              'buttons {"Annulla", "OK"} default button "OK" cancel button "Annulla" giving up after 300\n'
+    msg = (f"The PDF “{name}” is password-protected." + (" The password was not right: please try again." if wrong else "")
+           + " The password stays on this Mac.")
+    script = (f'set r to display dialog "{q(msg)}" default answer "" with hidden answer with title "convert.py" '
+              'buttons {"Cancel", "OK"} default button "OK" cancel button "Cancel" giving up after 300\n'
               'if gave up of r then return ""\n'
               'return text returned of r')
     try:
@@ -195,19 +195,19 @@ def ask_password(name, wrong):
 
 
 def preflight(src, copy, name):
-    """Check one PDF with ripara_pdf.py; ask for the opening password when needed (3 tries). Never touches src."""
+    """Check one PDF with repair_pdf.py; ask for the opening password when needed (3 tries). Never touches src."""
     if not os.path.exists(VENV_PY):
-        return {"stato": "integro"}
-    pw, rec = "", {"stato": "integro"}
+        return {"status": "intact"}
+    pw, rec = "", {"status": "intact"}
     for attempt in range(4):
         r = subprocess.run([VENV_PY, REPAIR, src, copy], input=pw, capture_output=True, text=True)
         try:
             rec = json.loads(r.stdout.strip().splitlines()[-1])
         except (ValueError, IndexError):
-            return {"stato": "integro", "errore": (r.stderr.strip().splitlines() or [""])[-1][:200]}
-        if rec.get("stato") not in ("password", "password_errata") or attempt == 3:
+            return {"status": "intact", "error": (r.stderr.strip().splitlines() or [""])[-1][:200]}
+        if rec.get("status") not in ("password", "wrong_password") or attempt == 3:
             break
-        pw = ask_password(name, rec["stato"] == "password_errata")
+        pw = ask_password(name, rec["status"] == "wrong_password")
         if pw is None:
             break
     return rec
@@ -216,7 +216,7 @@ def preflight(src, copy, name):
 def salvage_pdf(path):
     """Emergency text from a PDF that no program opens. Returns (markdown or None, note)."""
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    from scavo_pdf import salvage
+    from salvage_pdf import salvage
     with open(path, "rb") as f:
         data = f.read()
     truncated = b"%%EOF" not in data[-2048:]
@@ -290,12 +290,12 @@ def page_list(pages, total=None):
 
 def run_docling(pairs, ocr, figures=True, per_page=False):
     """Convert (src, dst) pairs in one Docling process (models loaded once). Returns {src: record}.
-    per_page: also dst.pagine.json, the Markdown page by page (second-OCR check of MinerU's text)."""
+    per_page: also dst.pages.json, the Markdown page by page (second-OCR check of MinerU's text)."""
     if not pairs:
         return {}
     if not os.path.exists(VENV_PY):
         return {s: {"ok": False, "err": f"Docling is not installed ({VENV_PY} missing)"} for s, _ in pairs}
-    cmd = ([VENV_PY, HELPER] + ([] if figures else ["--senza-testo-figure"]) + (["--per-pagina"] if per_page else [])
+    cmd = ([VENV_PY, HELPER] + ([] if figures else ["--no-figure-text"]) + (["--per-page"] if per_page else [])
            + ["--ocr", ocr])
     for s, d in pairs:
         cmd += [s, d]
@@ -363,13 +363,13 @@ def mineru_post(md_in, work, dst, save_images, figure_text):
     """Figures out of MinerU's Markdown (saved beside the output, or replaced by a comment) and the text inside
     them read with RapidOCR (scripts/mineru_post.py, skill's .venv). Returns stats or None if that step failed,
     in which case the base64 images are dropped here so the Markdown stays small."""
-    cmd = [VENV_PY, POST, md_in, work] + ([] if figure_text else ["--senza-testo-figure"])
+    cmd = [VENV_PY, POST, md_in, work] + ([] if figure_text else ["--no-figure-text"])
     if dst and save_images:
         stem = os.path.splitext(os.path.basename(dst))[0]
-        cmd += ["--immagini", os.path.join(os.path.dirname(os.path.abspath(dst)), stem + "_figure"),
+        cmd += ["--images", os.path.join(os.path.dirname(os.path.abspath(dst)), stem + "_figure"),
                 "--link", stem + "_figure"]
     else:
-        cmd.append("--senza-immagini")
+        cmd.append("--no-images")
     try:
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode == 0 and os.path.exists(work):
@@ -477,36 +477,36 @@ def main():
     ap.add_argument("--ocr", choices=["auto", "off", "force"],
                     help="PDF OCR mode (default: chosen per document): off text layer, auto Docling+RapidOCR on the "
                          "image areas, force OCR of every page with MinerU")
-    ap.add_argument("--livello", choices=["veloce", "accurata", "massima"],
-                    help="pages read by OCR: veloce Docling+RapidOCR (about 5 s per page), accurata MinerU with a "
-                         "second reading (about 30 s per page, the default), massima four readings compared word by "
+    ap.add_argument("--level", choices=["fast", "accurate", "maximum"],
+                    help="pages read by OCR: fast Docling+RapidOCR (about 5 s per page), accurate MinerU with a "
+                         "second reading (about 30 s per page, the default), maximum four readings compared word by "
                          "word with a control sheet (about 1.5-2 min per page)")
-    ap.add_argument("--modo", choices=["correggi", "segnala"], default="segnala",
-                    help="maximum level: correggi adds the missing passages and accents seen by two readings (numbers "
-                         "never changed); segnala (default) only marks them with ⚠N")
-    ap.add_argument("--analizza", action="store_true",
+    ap.add_argument("--mode", choices=["fix", "flag"], default="flag",
+                    help="maximum level: fix adds the missing passages and accents seen by two readings (numbers "
+                         "never changed); flag (default) only marks them with ⚠N")
+    ap.add_argument("--analyze", action="store_true",
                     help="print one JSON line per document (pages to read by OCR, seconds each level would take) and "
                          "exit without converting")
-    ap.add_argument("--tieni-letture", action="store_true",
-                    help="maximum level: keep the four readings beside the Markdown (OUTPUT_letture/)")
-    ap.add_argument("--veloce", action="store_true",
-                    help="same as --livello veloce: born-digital PDFs with the AnyDoc chain, scans with "
+    ap.add_argument("--keep-readings", action="store_true",
+                    help="maximum level: keep the four readings beside the Markdown (OUTPUT_readings/)")
+    ap.add_argument("--fast", action="store_true",
+                    help="same as --level fast: born-digital PDFs with the AnyDoc chain, scans with "
                          "Docling+RapidOCR instead of MinerU")
-    ap.add_argument("--senza-testo-figure", action="store_true",
+    ap.add_argument("--no-figure-text", action="store_true",
                     help="leave out the words read inside figures (flowcharts, charts)")
-    ap.add_argument("--senza-immagini", action="store_true",
+    ap.add_argument("--no-images", action="store_true",
                     help="scans and images: do not save the figures beside the Markdown")
-    ap.add_argument("--senza-verifica", action="store_true",
+    ap.add_argument("--no-check", action="store_true",
                     help="scans and images: skip the second OCR (Docling + RapidOCR) that looks for passages MinerU "
                          "skipped (about 5 s per page less)")
     a = ap.parse_args()
-    if a.veloce and a.livello not in (None, "veloce"):
-        log("use either --veloce or --livello")
+    if a.fast and a.level not in (None, "fast"):
+        log("use either --fast or --level")
         return 2
-    a.livello = a.livello or ("veloce" if a.veloce else "accurata")
-    a.veloce = a.livello == "veloce"
-    if a.analizza:
-        tmpdir = tempfile.mkdtemp(prefix="converti-")
+    a.level = a.level or ("fast" if a.fast else "accurate")
+    a.fast = a.level == "fast"
+    if a.analyze:
+        tmpdir = tempfile.mkdtemp(prefix="convert-")
         try:
             return analyse(a, tmpdir)
         finally:
@@ -516,22 +516,22 @@ def main():
         return 2
     if a.outdir:
         os.makedirs(a.outdir, exist_ok=True)
-    tmpdir = tempfile.mkdtemp(prefix="converti-")   # private (0700); holds decrypted copies: always removed
+    tmpdir = tempfile.mkdtemp(prefix="convert-")   # private (0700); holds decrypted copies: always removed
     try:
         return convert_all(a, tmpdir)
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
 
 
-PREFLIGHT_NOTE = {"sbloccato": "copy/print restrictions removed (on a copy)",
-                  "ricostruito": "damaged internal structure rebuilt (on a copy)",
-                  "decifrato": "opened with its password (decrypted copy, deleted at the end)"}
+PREFLIGHT_NOTE = {"unlocked": "copy/print restrictions removed (on a copy)",
+                  "rebuilt": "damaged internal structure rebuilt (on a copy)",
+                  "decrypted": "opened with its password (decrypted copy, deleted at the end)"}
 
 
-LIVELLO_IT = {"veloce": "livello veloce: Docling + RapidOCR",
-              "accurata": "livello accurato: MinerU con una seconda lettura di controllo",
-              "massima": "livello massimo: quattro letture confrontate, scheda di controllo in cima al documento"}
-OCR_ENGINE = {"veloce": "docling", "accurata": "mineru", "massima": "massima"}
+LEVEL_LABELS = {"fast": "fast level: Docling + RapidOCR",
+              "accurate": "accurate level: MinerU with a second check reading",
+              "maximum": "maximum level: four readings compared, control sheet at the top of the document"}
+OCR_ENGINE = {"fast": "docling", "accurate": "mineru", "maximum": "maximum"}
 RANK = {0: 0, 5: 1, 4: 2}   # a joined document takes the worst outcome of its stretches
 
 
@@ -544,48 +544,48 @@ def to_png(src, out):
     return out if r.returncode == 0 and os.path.exists(out) and os.path.getsize(out) > 0 else None
 
 
-def stretch_label(numeri):
-    return ("Pagina " if len(numeri) == 1 else "Pagine ") + page_list(numeri)
+def stretch_label(numbers):
+    return ("Page " if len(numbers) == 1 else "Pages ") + page_list(numbers)
 
 
-def split_pages(pdf, livello, name):
-    """Stretches of consecutive pages [("testo"|"ocr", [n, ...])] and whether a page is a scan carrying the
+def split_pages(pdf, level, name):
+    """Stretches of consecutive pages [("text"|"ocr", [n, ...])] and whether a page is a scan carrying the
     scanner's OCR layer; (None, False) when the pages cannot be checked."""
     try:
-        pag = pagine.classifica(pdf)
+        page_info = pages.classify(pdf)
     except (RuntimeError, OSError, ValueError) as e:
         log(f"{name}: page check failed ({str(e)[:150]}); converted as a whole")
         return None, False
-    return pagine.tratti(pag, livello) or None, any(p.tipo == "scansione_ocr" for p in pag)
+    return pages.stretches(page_info, level) or None, any(p.kind == "scan_ocr" for p in page_info)
 
 
-def make_stretches(i, pdf, stretches, dst, livello, tmpdir, name):
+def make_stretches(i, pdf, stretches, dst, level, tmpdir, name):
     """One job per stretch of a PDF with both kinds of pages; [] if a page extraction fails."""
     subs, stem = [], (os.path.splitext(dst)[0] if dst else None)
-    for k, (genere, numeri) in enumerate(stretches):
+    for k, (stretch_kind, numbers) in enumerate(stretches):
         path = os.path.join(tmpdir, f"{i}_{k}.pdf")
         try:
-            pagine.estrai(pdf, numeri, path)
+            pages.extract(pdf, numbers, path)
         except RuntimeError as e:
             log(f"{name}: page extraction failed ({str(e)[:150]}); converted as a whole")
             return []
-        subs.append(dict(src=path, dsrc=path, alt=None, state="integro", dst=None,
+        subs.append(dict(src=path, dsrc=path, alt=None, state="intact", dst=None,
                          work=os.path.join(tmpdir, f"{i}_{k}.md"), kind="pdf",
-                         ocr="off" if genere == "testo" else "force", thin=[], pages=len(numeri),
-                         engine="docling" if genere == "testo" else OCR_ENGINE[livello], parent=i, numeri=numeri,
-                         genere=genere, figdst=f"{stem}_p{page_list(numeri)}.md" if stem else None))
+                         ocr="off" if stretch_kind == "text" else "force", thin=[], pages=len(numbers),
+                         engine="docling" if stretch_kind == "text" else OCR_ENGINE[level], parent=i, numbers=numbers,
+                         stretch_kind=stretch_kind, figdst=f"{stem}_p{page_list(numbers)}.md" if stem else None))
     return subs
 
 
 def analyse(a, tmpdir):
-    """--analizza: one JSON line per document with the pages to read by OCR, the pages with a usable text layer,
+    """--analyze: one JSON line per document with the pages to read by OCR, the pages with a usable text layer,
     the scans carrying the scanner's OCR layer and the seconds each level would take. Never asks for a password."""
-    os.environ["CONVERTI_NO_DIALOG"] = "1"
+    os.environ["CONVERT_NO_DIALOG"] = "1"
     code = 0
     for i, src in enumerate(a.documents):
         out = {"file": os.path.basename(src)}
         if not os.path.isfile(src):
-            out["errore"] = "file non trovato"
+            out["error"] = "file not found"
             print(json.dumps(out, ensure_ascii=False))
             code = 2
             continue
@@ -596,25 +596,25 @@ def analyse(a, tmpdir):
         if is_pdf:
             kind = "pdf"
             pre = preflight(src, os.path.join(tmpdir, f"{i}.pdf"), out["file"])
-            locked = pre.get("stato") in ("password", "password_errata")
+            locked = pre.get("status") in ("password", "wrong_password")
             if not locked:
                 try:
-                    pag = pagine.classifica(pre.get("copia") or src)
-                    total = len(pag)
-                    ocr = [p.n for p in pag if p.tipo == "scansione"]
-                    existing = [p.n for p in pag if p.tipo == "scansione_ocr"]
-                    text = [p.n for p in pag if p.tipo == "testo"]
+                    page_info = pages.classify(pre.get("copy") or src)
+                    total = len(page_info)
+                    ocr = [p.n for p in page_info if p.kind == "scan"]
+                    existing = [p.n for p in page_info if p.kind == "scan_ocr"]
+                    text = [p.n for p in page_info if p.kind == "text"]
                 except (RuntimeError, OSError, ValueError) as e:
-                    out["errore"] = str(e)[:200]
+                    out["error"] = str(e)[:200]
         elif ext in IMAGE_EXT:
-            kind, total, ocr = "immagine", 1, [1]
+            kind, total, ocr = "image", 1, [1]
         else:
-            kind = "altro"
+            kind = "other"
         read = len(ocr) + len(existing)
-        out.update(tipo=kind, protetto=locked, pagine=total, pagine_ocr=ocr, pagine_testo=text,
-                   pagine_ocr_esistente=existing,
-                   stima_secondi={"veloce": 5 * len(ocr), "accurata": 45 + 30 * read if read else 0,
-                                  "massima": 45 + 100 * read if read else 0})
+        out.update(kind=kind, protected=locked, pages=total, ocr_pages=ocr, text_pages=text,
+                   existing_ocr_pages=existing,
+                   estimate_seconds={"fast": 5 * len(ocr), "accurate": 45 + 30 * read if read else 0,
+                                  "maximum": 45 + 100 * read if read else 0})
         print(json.dumps(out, ensure_ascii=False))
     return code
 
@@ -635,35 +635,35 @@ def convert_all(a, tmpdir):
                else a.output or None)
         work = os.path.join(tmpdir, f"{i}.md")   # Docling writes here first
         pre = preflight(src, os.path.join(tmpdir, f"{i}.pdf"), name) if kind == "pdf" else {}
-        state, alt = pre.get("stato", "integro"), pre.get("copia")
-        if state in ("password", "password_errata"):
+        state, alt = pre.get("status", "intact"), pre.get("copy")
+        if state in ("password", "wrong_password"):
             log(f"{name}: PDF protected by an opening password, not converted"
-                + (" (the password typed was wrong 3 times)" if state == "password_errata" else " (no password given)")
+                + (" (the password typed was wrong 3 times)" if state == "wrong_password" else " (no password given)")
                 + ". Run again and type it in the dialog on the Mac, or remove the protection.")
             codes.add(1)
             continue
-        dsrc = alt if state == "decifrato" and alt else src   # Docling reads restricted or damaged originals itself
+        dsrc = alt if state == "decrypted" and alt else src   # Docling reads restricted or damaged originals itself
         ocr, thin, pages, engine, extra = "off", [], None, "anydoc", {}
         if kind == "pdf":
             ocr, thin, pages = choose_ocr(dsrc)
             ocr = a.ocr or ocr
-            engine = ("mineru" if ocr == "force" and not a.veloce
-                      else "anydoc" if a.veloce and ocr == "off" else "docling")
+            engine = ("mineru" if ocr == "force" and not a.fast
+                      else "anydoc" if a.fast and ocr == "off" else "docling")
             if a.ocr:   # explicit OCR mode, as before; force at the maximum level reads every page with four readers
-                engine = "massima" if ocr == "force" and a.livello == "massima" else engine
+                engine = "maximum" if ocr == "force" and a.level == "maximum" else engine
             else:       # page check: no page to read by OCR -> exactly as before
-                stretches, scanner = split_pages(alt or dsrc, a.livello, name)
+                stretches, scanner = split_pages(alt or dsrc, a.level, name)
                 if stretches and all(g == "ocr" for g, _ in stretches):
-                    ocr, engine = "force", OCR_ENGINE[a.livello]
+                    ocr, engine = "force", OCR_ENGINE[a.level]
                 elif stretches and len(stretches) > 1:
-                    subs = make_stretches(i, alt or dsrc, stretches, dst, a.livello, tmpdir, name)
+                    subs = make_stretches(i, alt or dsrc, stretches, dst, a.level, tmpdir, name)
                     if subs:
                         jobs.extend(subs)
-                        engine, extra = "misto", {"idx": i}
+                        engine, extra = "mixed", {"idx": i}
                 elif scanner and engine == "anydoc":   # fast level: the scanner's OCR layer is kept and read by
                     engine = "docling"                 # Docling, as in the text stretches; AnyDoc refuses such pages
         elif kind == "image":
-            if ext in PNG_ALWAYS or (ext in PNG_UNLESS_FAST and not a.veloce):
+            if ext in PNG_ALWAYS or (ext in PNG_UNLESS_FAST and not a.fast):
                 png = to_png(src, os.path.join(tmpdir, f"{i}.png"))
                 if png:
                     dsrc, ext, extra = png, ".png", {"png": True}
@@ -673,16 +673,16 @@ def convert_all(a, tmpdir):
                     codes.add(1)
                     continue
             ocr = a.ocr if a.ocr in ("auto", "force") else "auto"
-            engine = ("massima" if a.livello == "massima"
-                      else "mineru" if ext in MINERU_IMAGES and not a.veloce else "docling")
+            engine = ("maximum" if a.level == "maximum"
+                      else "mineru" if ext in MINERU_IMAGES and not a.fast else "docling")
         jobs.append(dict(src=src, dsrc=dsrc, alt=alt, state=state, dst=dst, work=work, kind=kind, ocr=ocr,
                          thin=thin, pages=pages, engine=engine, **extra))
 
     # Scans and images. First the second, independent reading (Docling + RapidOCR on every page, fast): it checks
     # MinerU's text for skipped passages and is ready as the fallback if MinerU fails. Then MinerU (models loaded once).
     mj = [j for j in jobs if j["engine"] == "mineru"]
-    if mj and not a.senza_verifica:
-        sec = run_docling([(j["dsrc"], j["work"] + ".2.md") for j in mj], "force", figures=not a.senza_testo_figure,
+    if mj and not a.no_check:
+        sec = run_docling([(j["dsrc"], j["work"] + ".2.md") for j in mj], "force", figures=not a.no_figure_text,
                           per_page=True)
         for j in mj:
             if (sec.get(j["dsrc"]) or {}).get("ok"):
@@ -691,17 +691,17 @@ def convert_all(a, tmpdir):
     for k, j in enumerate(mj):
         md, err = res.get(str(k), (None, "not run"))
         if md:
-            j["mineru"] = {"stats": mineru_post(md, j["work"], j.get("figdst", j["dst"]), not a.senza_immagini,
-                                                not a.senza_testo_figure),
+            j["mineru"] = {"stats": mineru_post(md, j["work"], j.get("figdst", j["dst"]), not a.no_images,
+                                                not a.no_figure_text),
                            "seconds": round(msecs / len(mj), 1), "batch": len(mj)}
             if j.get("second"):
                 try:
-                    with open(j["work"] + ".2.md.pagine.json", encoding="utf-8") as f:
+                    with open(j["work"] + ".2.md.pages.json", encoding="utf-8") as f:
                         pages2 = json.load(f)
                     with open(j["work"], encoding="utf-8") as f:
                         j["missing"] = second_reading(f.read(), pages2)
-                    if j.get("numeri"):   # a stretch: its page 1 is page numeri[0] of the document
-                        j["missing"] = [(j["numeri"][p - 1] if 0 < p <= len(j["numeri"]) else p, t)
+                    if j.get("numbers"):   # a stretch: its page 1 is page numbers[0] of the document
+                        j["missing"] = [(j["numbers"][p - 1] if 0 < p <= len(j["numbers"]) else p, t)
                                         for p, t in j["missing"]]
                 except (OSError, ValueError) as e:
                     j["second_err"] = f"{type(e).__name__}: {e}"[:150]
@@ -713,34 +713,34 @@ def convert_all(a, tmpdir):
             log(f"{os.path.basename(j['src'])}: {MINERU} failed ({j['mineru_err'][:200]}); "
                 f"falling back to {DOCLING} with RapidOCR.")
 
-    # Maximum level: four readers one after the other for each document or stretch (scripts/massima.py); the
+    # Maximum level: four readers one after the other for each document or stretch (scripts/maximum.py); the
     # stretches of one document keep one numbering of the marks
-    mx = [j for j in jobs if j["engine"] == "massima"]
+    mx = [j for j in jobs if j["engine"] == "maximum"]
     if mx:
-        import massima
+        import maximum
         first = {}
         for k, j in enumerate(mx):
             key = j.get("parent", f"doc{k}")
-            work = os.path.join(tmpdir, f"massima_{k}")
+            work = os.path.join(tmpdir, f"maximum_{k}")
             os.makedirs(work, exist_ok=True)
             try:
-                md, info = massima.leggi(j["alt"] or j["dsrc"], j.get("figdst", j["dst"]), work, modo=a.modo,
-                                         tieni_letture=a.tieni_letture, figure=not a.senza_immagini,
-                                         pagine=j.get("numeri"), primo=first.get(key, 1),
-                                         testo_figure=not a.senza_testo_figure)
-                j["massima"] = {"md": md, "info": info}
-                first[key] = first.get(key, 1) + info["voci"]
-            except massima.LetturaFallita as e:
-                j["massima_err"] = str(getattr(e, "motivo", e))[:200]
+                md, info = maximum.read(j["alt"] or j["dsrc"], j.get("figdst", j["dst"]), work, mode=a.mode,
+                                         keep_readings=a.keep_readings, figure=not a.no_images,
+                                         pages=j.get("numbers"), first_mark=first.get(key, 1),
+                                         figure_text=not a.no_figure_text)
+                j["maximum"] = {"md": md, "info": info}
+                first[key] = first.get(key, 1) + info["marks"]
+            except maximum.ReadingFailed as e:
+                j["maximum_err"] = str(getattr(e, "reason", e))[:200]
 
     # Docling: one process per OCR mode, so the models are loaded once per group
     for mode in ("off", "auto", "force"):
         group = [j for j in jobs if j["engine"] == "docling" and j["ocr"] == mode and not j.get("docling")]
-        res = run_docling([(j["dsrc"], j["work"]) for j in group], mode, figures=not a.senza_testo_figure)
+        res = run_docling([(j["dsrc"], j["work"]) for j in group], mode, figures=not a.no_figure_text)
         for j in group:
             j["docling"] = res.get(j["dsrc"])
             if not (j["docling"] or {}).get("ok") and j["alt"] and j["alt"] != j["dsrc"]:   # retry on the repaired copy
-                again = run_docling([(j["alt"], j["work"])], mode, figures=not a.senza_testo_figure).get(j["alt"])
+                again = run_docling([(j["alt"], j["work"])], mode, figures=not a.no_figure_text).get(j["alt"])
                 if again and again.get("ok"):
                     j["docling"] = again
 
@@ -750,7 +750,7 @@ def convert_all(a, tmpdir):
             done.setdefault(j["parent"], []).append((j, produce(j, a)))
             continue
         name = os.path.basename(j["src"])
-        code, md, note = assemble(done.get(j["idx"], []), a) if j["engine"] == "misto" else produce(j, a)
+        code, md, note = assemble(done.get(j["idx"], []), a) if j["engine"] == "mixed" else produce(j, a)
         if j["kind"] == "pdf" and j["state"] in PREFLIGHT_NOTE:
             note += f"; PDF check: {PREFLIGHT_NOTE[j['state']]}"
         if code in (0, 4, 5):
@@ -769,27 +769,27 @@ def convert_all(a, tmpdir):
 def produce(j, a):
     """(exit code, Markdown or None, note) of one document or stretch."""
     rec, md, code = j.get("docling"), None, 0
-    if j.get("massima") or j.get("massima_err"):
-        if j.get("massima_err"):
-            return 3, None, f"maximum level failed: no OCR reading succeeded ({j['massima_err']})"
-        info = j["massima"]["info"]
-        note = (f"maximum level ({a.modo}): guide text {info['guida']}, {info['voci']} mark(s), "
-                f"{info['aggiunte']} passage(s) added, {info['correzioni']} accent fix(es) "
-                f"{'applied' if a.modo == 'correggi' else 'proposed'}, {info['figure']} figure text(s) compared, "
-                f"{info['secondi']} s")
-        if info["mancanti"]:
-            note += f"; reading(s) that failed: {', '.join(info['mancanti'])}"
+    if j.get("maximum") or j.get("maximum_err"):
+        if j.get("maximum_err"):
+            return 3, None, f"maximum level failed: no OCR reading succeeded ({j['maximum_err']})"
+        info = j["maximum"]["info"]
+        note = (f"maximum level ({a.mode}): guide text {info['guide']}, {info['marks']} mark(s), "
+                f"{info['additions']} passage(s) added, {info['corrections']} accent fix(es) "
+                f"{'applied' if a.mode == 'fix' else 'proposed'}, {info['figures']} figure text(s) compared, "
+                f"{info['seconds']} s")
+        if info["failed"]:
+            note += f"; reading(s) that failed: {', '.join(info['failed'])}"
         if j.get("png"):
             note += "; image converted to PNG with sips"
-        return (5 if info["mancanti"] else 0), j["massima"]["md"], note
+        return (5 if info["failed"] else 0), j["maximum"]["md"], note
     if j.get("mineru"):
         with open(j["work"], encoding="utf-8") as f:
             md = f.read()
         st = j["mineru"]["stats"]
-        nfig, ntxt = (st or {}).get("figure", 0), (st or {}).get("figure_con_testo", 0)
+        nfig, ntxt = (st or {}).get("figures", 0), (st or {}).get("figures_with_text", 0)
         fdst = j.get("figdst", j["dst"])
         figdir = os.path.splitext(os.path.basename(fdst))[0] + "_figure/" if fdst else ""
-        saved = bool(st) and nfig and figdir and not a.senza_immagini
+        saved = bool(st) and nfig and figdir and not a.no_images
         figs = ((f"{nfig} figure(s) saved in {figdir}" if saved else f"{nfig} figure(s), images not saved")
                 if nfig else "No figures found")
         miss = j.get("missing")
@@ -806,12 +806,12 @@ def produce(j, a):
                 + (f" (average of a batch of {j['mineru']['batch']})" if j["mineru"]["batch"] > 1 else "") + f"; {figs}")
         if st is None:
             note += "; the figure step failed: images left out"
-        elif st.get("nota"):
-            note += f"; {st['nota']}"
+        elif st.get("remark"):
+            note += f"; {st['remark']}"
         if miss is not None:
             note += (f"; second OCR check: {len(miss)} passage(s) possibly missing, listed at the end" if miss
                      else "; second OCR check: nothing missing")
-        elif not a.senza_verifica:
+        elif not a.no_check:
             note += "; second OCR check not done (" + (j.get("second_err") or "Docling + RapidOCR failed") + ")"
     elif rec and rec.get("ok"):
         with open(j["work"], encoding="utf-8") as f:
@@ -846,7 +846,7 @@ def produce(j, a):
     else:
         name = os.path.basename(j["src"])
         err = str(rec.get("err")) if rec else ""
-        fix = (" Docling's models are missing on this Mac: run the skill's installa.command again."
+        fix = (" Docling's models are missing on this Mac: run the skill's install.command again."
                if "LocalEntryNotFound" in err or "cached snapshot" in err else "")
         if rec:
             log(f"{name}: {DOCLING} failed ({err[:200]}); falling back to AnyDoc.{fix}")
@@ -870,25 +870,25 @@ def assemble(subs, a):
     first, an HTML comment before each stretch, the passages the second OCR found missing at the end."""
     heads, parts, missing, notes, worst = [], [], [], [], 0
     for s, (code, md, note) in subs:
-        lab = stretch_label(s["numeri"])
+        lab = stretch_label(s["numbers"])
         notes.append(f"{lab.lower()}: {note}")
         if code in (0, 4, 5) and md:
-            if s.get("massima"):
-                head = s["massima"]["info"]["testa"]
+            if s.get("maximum"):
+                head = s["maximum"]["info"]["head"]
                 heads.append(head)
                 md = md[len(head):]
-            how = ("strato di testo del PDF, convertito senza OCR" if s["genere"] == "testo" else
-                   f"senza strato di testo utile, {'letta' if len(s['numeri']) == 1 else 'lette'} con OCR "
-                   f"({LIVELLO_IT[a.livello]})")
+            how = ("PDF text layer, converted without OCR" if s["stretch_kind"] == "text" else
+                   "no usable text layer, read by OCR "
+                   f"({LEVEL_LABELS[a.level]})")
             parts.append(f"<!-- {lab}: {how}. -->\n\n" + md.strip("\n"))
             missing += s.get("missing") or []
             worst = max(worst, code, key=RANK.get)
         else:
-            parts.append(f"<!-- {lab}: conversione non riuscita ({note[:150]}); controllare sull'originale. -->")
+            parts.append(f"<!-- {lab}: conversion failed ({note[:150]}); check against the original. -->")
             worst = 4
-    md = "".join(heads) + pagine.unisci(parts) + (missing_section(sorted(missing)) if missing else "")
-    pages = sum(len(s["numeri"]) for s, _ in subs)
-    return worst, md, f"PDF of {pages} pages converted in {len(subs)} stretches by page type: " + "; ".join(notes)
+    md = "".join(heads) + pages.merge(parts) + (missing_section(sorted(missing)) if missing else "")
+    n_pages = sum(len(s["numbers"]) for s, _ in subs)
+    return worst, md, f"PDF of {n_pages} pages converted in {len(subs)} stretches by page type: " + "; ".join(notes)
 
 
 if __name__ == "__main__":

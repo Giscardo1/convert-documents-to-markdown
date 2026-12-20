@@ -25,13 +25,13 @@ Terminal" below): then everything stays on the Mac.
 ## Installation
 
 1. Download this folder.
-2. Double-click `installa.command` (the first time: right-click > Open).
+2. Double-click `install.command` (the first time: right-click > Open).
 
 The installer copies the skill to `~/.claude/skills/convert-documents-to-markdown`, creates the environments with the
-versions pinned in `requisiti-*.txt`, downloads the models and runs a final offline test. A previous version is moved
-to `~/.claude/skills-vecchie` with the date. To install without Marker (see the licence of its models in
-`THIRD_PARTY_LICENSES.md`): `SENZA_MARKER=1 ./installa.command`; the maximum level then uses the other three readings
-and the control sheet says so.
+versions pinned in `requirements-*.txt`, downloads the models and runs a final offline test. A previous version is
+moved to `~/.claude/skills-old` with the date. To install without Marker (see the licence of its models in
+`THIRD_PARTY_LICENSES.md`): `NO_MARKER=1 ./install.command`; the maximum level then uses the other three readings and
+the control sheet says so.
 
 ## Use in Claude Code
 
@@ -41,35 +41,36 @@ skill looks at the pages first:
 - if no page needs OCR it converts straight away, without questions;
 - otherwise it asks two questions, once, at the start, with the expected time of each level:
   - "How should I read the N scanned pages?" **Accurate** (recommended), **Fast**, **Maximum**;
-  - "At the maximum level, when the engines disagree?" **Correct cautiously** or **Only flag**.
+  - "At the maximum level, what should happen when the engines disagree?" **Fix cautiously** or **Flag only**.
 
-If the request already names the level or the mode ("with maximum accuracy", "only flag"), that question is skipped.
-The questions follow the user's language (the skill was written for an Italian user).
+If the request already names the level or the mode ("with maximum accuracy", "flag only"), that question is skipped.
+The questions follow the user's language.
 
 ## Use from the Terminal
 
 ```bash
-S=~/.claude/skills/convert-documents-to-markdown/scripts/converti.py
-python3 $S document.pdf --analizza                        # which pages need OCR, expected times
-python3 $S document.pdf -o document.md                    # accurate level (default)
-python3 $S scan.pdf -o s.md --livello massima --modo correggi
-python3 $S a.pdf b.heic c.docx --outdir folder/           # several files at once
+S=~/.claude/skills/convert-documents-to-markdown/scripts/convert.py
+python3 $S document.pdf --analyze                        # which pages need OCR, expected times
+python3 $S document.pdf -o document.md                   # accurate level (default)
+python3 $S scan.pdf -o s.md --level maximum --mode fix
+python3 $S a.pdf b.heic c.docx --outdir folder/          # several files at once
 ```
 
-The options keep their Italian names: `--livello veloce|accurata|massima`, `--modo correggi|segnala`.
+Options: `--level fast|accurate|maximum`, `--mode fix|flag` (maximum level, default `flag`), `--no-images`,
+`--no-figure-text`, `--no-check`, `--keep-readings`, `--ocr off|auto|force`.
 
 ## The three levels (pages read by OCR only)
 
 | Level | Engines | Time per page | Output |
 |---|---|---|---|
-| Fast (`veloce`) | Docling + RapidOCR | about 5 s | text read by OCR |
-| Accurate (`accurata`) | MinerU 4.4.6 plus a second reading by Docling + RapidOCR | about 30 s | figures saved with the text inside them; a final list of passages MinerU may have skipped |
-| Maximum (`massima`) | MinerU, Docling + RapidOCR, LightOnOCR-2, Marker, one after the other | 1.5-2 min, figures included | control sheet; ⚠N marks; missing passages added as marked blocks |
+| Fast (`fast`) | Docling + RapidOCR | about 5 s | text read by OCR |
+| Accurate (`accurate`) | MinerU 4.4.6 plus a second reading by Docling + RapidOCR | about 30 s | figures saved with the text inside them; a final list of passages MinerU may have skipped |
+| Maximum (`maximum`) | MinerU, Docling + RapidOCR, LightOnOCR-2, Marker, one after the other | 1.5-2 min, figures included | control sheet; ⚠N marks; missing passages added as marked blocks |
 
 Rules of the maximum level, tuned to make as few mistakes as possible:
 
 - a passage of at least 6 words that two concordant readings have and MinerU's text lacks is added as a marked block
-  (mode `correggi`) or marked ⚠N (mode `segnala`); a passage seen by one reading only goes to the sheet alone;
+  (mode `fix`) or marked ⚠N (mode `flag`); a passage seen by one reading only goes to the sheet alone;
 - a missing accent is added only when two readings agree; accents are never removed; words that differ only by an
   accent (Italian e/è, si/sì, da/dà...) are left as they are;
 - numbers, units and symbols are never changed: a number no reading confirms, or that two readings read otherwise,
@@ -79,39 +80,39 @@ Rules of the maximum level, tuned to make as few mistakes as possible:
   numbers the engines read differently, but only when at least two readings agree at least in part: a reading on
   its own changes nothing.
 
-The control sheet and the marks are written in Italian. An example, made by the skill from invented test data:
+An example of the control sheet, made by the skill from invented test data:
 
 ```markdown
-## Scheda di controllo
+## Control sheet
 
-*Lettura massima di 4 pagine in 5 min 2 s, modo «correggi»: testo guida MinerU; letture di controllo RapidOCR, LightOnOCR-2, Marker. Tutto letto su questo Mac.*
+*Maximum-level reading of 4 pages in 5 min 2 s, mode “fix”: guide text MinerU; check readings RapidOCR, LightOnOCR-2, Marker. All read on this Mac.*
 
-- Passi aggiunti: 1 · correzioni di accenti e lettere (applicate): 1 · segni «⚠» nel testo: 1
-- Pagine con accordo basso fra i motori, da ricontrollare per intero: 2
-- Passi letti da una sola lettura di controllo, non inseriti: 1
+- Added passages: 1 · accent and letter corrections (applied): 1 · “⚠” marks in the text: 1
+- Pages with low agreement between the engines, to check in full: 2
+- Passages read by only one check reading, not inserted: 1
 
-### Segni nel testo
+### Marks in the text
 
-| ⚠ | Pagina | Tipo | Nel testo | Altre letture |
+| ⚠ | Page | Kind | In the text | Other readings |
 |---|---|---|---|---|
-| 1 | 2 | numero | 58 | RapidOCR: 68 · Marker: 68 |
+| 1 | 2 | number | 58 | RapidOCR: 68 · Marker: 68 |
 
-### Passi aggiunti
+### Added passages
 
-- p. 2 (LightOnOCR-2, RapidOCR): «Riferisce palpitazioni sporadiche dopo il caffè del mattino.»
+- p. 2 (LightOnOCR-2, RapidOCR): “Reports occasional palpitations after the morning coffee.”
 
-### Passi letti da una sola lettura
+### Passages read by only one reading
 
-- p. 4 (Marker): «Firma del medico»
+- p. 4 (Marker): “Physician's signature”
 
-### Correzioni applicate
+### Corrections applied
 
-- p. 3: attivita → attività (LightOnOCR-2, RapidOCR)
+- p. 3: cafe → café (LightOnOCR-2, RapidOCR)
 ```
 
 In the text the doubtful number becomes `58⚠1` (two readings saw 68) and the added passage is a quote block that
-starts with «**Passo mancante aggiunto**» ("missing passage added"; for a table row, right under the table:
-«**Riga mancante nella tabella sopra**», "row missing from the table above").
+starts with "**Missing passage added**" (for a table row, right under the table: "**Row missing from the table
+above**").
 
 ## Other formats
 
@@ -124,15 +125,16 @@ password asked in a dialog on the Mac, the text of a truncated PDF salvaged.
 - macOS on Apple silicon only.
 - OCR can be wrong even when all the engines agree: check doses, cut-offs and classes of recommendation on the
   original page.
-- Tested on scientific articles and clinical guidelines in Italian and English (66 scanned pages); not tested on
-  handwriting.
+- Tested on scientific articles and clinical guidelines in Italian and English (66 simulated scan pages and an
+  11-document test bench); not tested on handwriting.
 - The maximum level is slow: a scanned 8-page article with 11 figures took 16 minutes on a Mac with an M2 and
   16 GB (the largest engine used 3.4 GB of memory).
 
 ## How it was tested
 
-Method, results and limits of the test bench (in Italian): [docs/banco-di-prova.md](docs/banco-di-prova.md); the
-data are in `docs/dati/`.
+Method, results and limits of the test bench: [docs/test-bench.md](docs/test-bench.md); the data are in
+`docs/data/`. The unit tests run with `python3 -m unittest discover -s tests` (the slow ones with `OCR_SLOW_TESTS=1`);
+their sample text is Italian on purpose, because the skill was built for Italian documents.
 
 ## Licence
 

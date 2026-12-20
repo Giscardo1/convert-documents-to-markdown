@@ -25,12 +25,12 @@ come il resto della conversazione. Per documenti con dati identificativi di pazi
 ## Installazione
 
 1. Scarica questa cartella.
-2. Doppio clic su `installa.command` (la prima volta: tasto destro > Apri).
+2. Doppio clic su `install.command` (la prima volta: tasto destro > Apri).
 
 L'installatore copia la skill in `~/.claude/skills/convert-documents-to-markdown`, crea gli ambienti con le versioni
-fissate nei file `requisiti-*.txt`, scarica i modelli e fa una prova finale senza rete. Una versione precedente va in
-`~/.claude/skills-vecchie` con la data. Per installare senza Marker (vedi la licenza dei suoi modelli in
-`THIRD_PARTY_LICENSES.md`): `SENZA_MARKER=1 ./installa.command`; il livello massimo userà le altre tre letture e la
+fissate nei file `requirements-*.txt`, scarica i modelli e fa una prova finale senza rete. Una versione precedente va in
+`~/.claude/skills-old` con la data. Per installare senza Marker (vedi la licenza dei suoi modelli in
+`THIRD_PARTY_LICENSES.md`): `NO_MARKER=1 ./install.command`; il livello massimo userà le altre tre letture e la
 scheda di controllo lo dirà.
 
 ## Uso in Claude Code
@@ -41,33 +41,37 @@ queste foto». La skill guarda prima le pagine:
 - se nessuna pagina va letta con l'OCR converte subito, senza domande;
 - altrimenti fa due domande, una sola volta all'inizio, con il tempo previsto per ogni livello:
   - «Come leggo le N pagine scansionate?» **Accurata** (consigliata), **Veloce**, **Massima**;
-  - «Nel livello massimo, quando i motori non concordano?» **Correggi in modo prudente** oppure **Solo segnala**.
+  - «Nel livello massimo, che cosa faccio quando i motori non concordano?» **Correggi con prudenza** oppure
+    **Solo segnala**.
 
 Se nella richiesta il livello o il modo sono già detti («con la massima precisione», «solo segnala»), quella domanda
-non viene fatta.
+non viene fatta. Le domande seguono la lingua di chi scrive.
 
 ## Uso dal Terminale
 
 ```bash
-S=~/.claude/skills/convert-documents-to-markdown/scripts/converti.py
-python3 $S documento.pdf --analizza                       # quali pagine vanno lette con l'OCR, tempi previsti
+S=~/.claude/skills/convert-documents-to-markdown/scripts/convert.py
+python3 $S documento.pdf --analyze                        # quali pagine vanno lette con l'OCR, tempi previsti
 python3 $S documento.pdf -o documento.md                  # livello accurato (predefinito)
-python3 $S scansione.pdf -o s.md --livello massima --modo correggi
+python3 $S scansione.pdf -o s.md --level maximum --mode fix
 python3 $S a.pdf b.heic c.docx --outdir cartella/         # più file insieme
 ```
+
+Le opzioni hanno nomi inglesi: `--level fast|accurate|maximum`, `--mode fix|flag` (livello massimo, predefinito `flag`), `--no-images`,
+`--no-figure-text`, `--no-check`, `--keep-readings`, `--ocr off|auto|force`.
 
 ## I tre livelli (solo per le pagine lette con l'OCR)
 
 | Livello | Motori | Tempo per pagina | Che cosa produce |
 |---|---|---|---|
-| Veloce | Docling + RapidOCR | circa 5 s | testo letto con l'OCR |
-| Accurata | MinerU 4.4.6 più una seconda lettura con Docling + RapidOCR | circa 30 s | figure salvate con il testo che contengono; elenco finale dei passi che MinerU può aver saltato |
-| Massima | MinerU, Docling + RapidOCR, LightOnOCR-2, Marker, uno dopo l'altro | 1,5-2 min, figure comprese | scheda di controllo; segni ⚠N; passi mancanti aggiunti in blocchi marcati |
+| Veloce (`fast`) | Docling + RapidOCR | circa 5 s | testo letto con l'OCR |
+| Accurata (`accurate`) | MinerU 4.4.6 più una seconda lettura con Docling + RapidOCR | circa 30 s | figure salvate con il testo che contengono; elenco finale dei passi che MinerU può aver saltato |
+| Massima (`maximum`) | MinerU, Docling + RapidOCR, LightOnOCR-2, Marker, uno dopo l'altro | 1,5-2 min, figure comprese | scheda di controllo; segni ⚠N; passi mancanti aggiunti in blocchi marcati |
 
 Regole del livello massimo, tarate per sbagliare il meno possibile:
 
 - un passo di almeno 6 parole che due letture concordi riportano e che manca nel testo di MinerU viene aggiunto
-  come blocco marcato (modo «correggi») oppure segnato con ⚠N (modo «solo segnala»); un passo visto da una sola
+  come blocco marcato (modo `fix`) oppure segnato con ⚠N (modo `flag`); un passo visto da una sola
   lettura finisce solo nella scheda;
 - un accento mancante si aggiunge solo se due letture concordano; gli accenti non si tolgono mai; parole che
   differiscono solo per l'accento (e/è, si/sì, da/dà...) restano come sono;
@@ -77,39 +81,37 @@ Regole del livello massimo, tarate per sbagliare il meno possibile:
 - il testo dentro le figure viene letto da tre motori; sotto la figura va la lettura più concorde, con i numeri letti
   in modo diverso, ma solo se almeno due letture concordano almeno in parte: una lettura isolata non cambia nulla.
 
-Esempio di scheda, prodotta dalla skill su dati di prova inventati:
+La scheda e i segni nel testo sono in inglese. Esempio di scheda, prodotta dalla skill su dati di prova inventati:
 
 ```markdown
-## Scheda di controllo
+## Control sheet
 
-*Lettura massima di 4 pagine in 5 min 2 s, modo «correggi»: testo guida MinerU; letture di controllo RapidOCR, LightOnOCR-2, Marker. Tutto letto su questo Mac.*
+*Maximum-level reading of 4 pages in 5 min 2 s, mode “fix”: guide text MinerU; check readings RapidOCR, LightOnOCR-2, Marker. All read on this Mac.*
 
-- Passi aggiunti: 1 · correzioni di accenti e lettere (applicate): 1 · segni «⚠» nel testo: 1
-- Pagine con accordo basso fra i motori, da ricontrollare per intero: 2
-- Passi letti da una sola lettura di controllo, non inseriti: 1
+- Added passages: 1 · accent and letter corrections (applied): 1 · “⚠” marks in the text: 1
+- Pages with low agreement between the engines, to check in full: 2
+- Passages read by only one check reading, not inserted: 1
 
-### Segni nel testo
+### Marks in the text
 
-| ⚠ | Pagina | Tipo | Nel testo | Altre letture |
+| ⚠ | Page | Kind | In the text | Other readings |
 |---|---|---|---|---|
-| 1 | 2 | numero | 58 | RapidOCR: 68 · Marker: 68 |
+| 1 | 2 | number | 58 | RapidOCR: 68 · Marker: 68 |
 
-### Passi aggiunti
+### Added passages
 
-- p. 2 (LightOnOCR-2, RapidOCR): «Riferisce palpitazioni sporadiche dopo il caffè del mattino.»
+- p. 2 (LightOnOCR-2, RapidOCR): “Reports occasional palpitations after the morning coffee.”
 
-### Passi letti da una sola lettura
+### Passages read by only one reading
 
-- p. 4 (Marker): «Firma del medico»
+- p. 4 (Marker): “Physician's signature”
 
-### Correzioni applicate
+### Corrections applied
 
-- p. 3: attivita → attività (LightOnOCR-2, RapidOCR)
+- p. 3: cafe → café (LightOnOCR-2, RapidOCR)
 ```
 
-Nel testo il numero dubbio diventa `58⚠1` e il passo aggiunto è un blocco citato che comincia con
-«**Passo mancante aggiunto**» (per una riga di tabella, subito sotto la tabella: «**Riga mancante nella tabella
-sopra**»).
+Nel testo il numero dubbio diventa `58⚠1` (due letture hanno visto 68) e il passo aggiunto è un blocco citato che comincia con «**Missing passage added**» (passo mancante aggiunto; per una riga di tabella, subito sotto la tabella: «**Row missing from the table above**»).
 
 ## Altri formati
 
@@ -122,14 +124,15 @@ danneggiata ricostruita, password chiesta in una finestra sul Mac, testo recuper
 - Solo macOS su Apple silicon.
 - L'OCR può sbagliare anche quando tutti i motori concordano: dosi, valori soglia e classi di raccomandazione vanno
   controllati sulla pagina originale.
-- Provata su articoli scientifici e linee guida in italiano e in inglese (66 pagine scansionate); non provata su
+- Provata su articoli scientifici e linee guida in italiano e in inglese (66 pagine di scansioni simulate e un banco di prova di 11 documenti); non provata su
   testo scritto a mano.
 - Il livello massimo è lento: un articolo scansionato di 8 pagine con 11 figure ha richiesto 16 minuti su un Mac
   con M2 e 16 GB (il motore più grande ha usato 3,4 GB di memoria).
 
 ## Come è stata provata
 
-Metodo, risultati e limiti del banco di prova: [docs/banco-di-prova.md](docs/banco-di-prova.md).
+Metodo, risultati e limiti del banco di prova (in inglese): [docs/test-bench.md](docs/test-bench.md); i dati sono in
+`docs/data/`.
 
 ## Licenza
 

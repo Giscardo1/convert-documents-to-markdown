@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
 """PDF or image -> Markdown with Docling, entirely on this Mac (models cached locally, no network).
 
-Run it with the skill's own Python (converti.py does this for you):
-  ~/.claude/skills/convert-documents-to-markdown/.venv/bin/python docling_md.py [--senza-testo-figure] [--per-pagina] [--ocr off|auto|force] [--motore-ocr rapidocr|ocrmac] IN OUT [IN OUT ...]
+Run it with the skill's own Python (convert.py does this for you):
+  ~/.claude/skills/convert-documents-to-markdown/.venv/bin/python docling_md.py [--no-figure-text] [--per-page] [--ocr off|auto|force] [--ocr-engine rapidocr|ocrmac] IN OUT [IN OUT ...]
 
---per-pagina also writes OUT.pagine.json ({page number: Markdown of that page}), used by converti.py to check
+--per-page also writes OUT.pages.json ({page number: Markdown of that page}), used by convert.py to check
 MinerU's text against this second, independent reading.
 
 By default an appendix "Text inside the figures" lists, figure by figure with its page, the words found inside
-figures (flowcharts, algorithms), which Docling's Markdown leaves out; --senza-testo-figure omits it.
+figures (flowcharts, algorithms), which Docling's Markdown leaves out; --no-figure-text omits it.
 
 --ocr off    text layer only: the configuration measured in the comparison of 19/12/2026 (born-digital PDFs)
 --ocr auto   text layer + OCR of the bitmap areas (PDFs where only some pages are scans)
---ocr force  full-page OCR (scans: converti.py reads them with MinerU and uses this as the second reading that
+--ocr force  full-page OCR (scans: convert.py reads them with MinerU and uses this as the second reading that
              checks MinerU's text, and as the fallback when MinerU fails)
-OCR engine (comparison of OCR engines, 19-20/12/2026, 66 scanned pages): RapidOCR, PP-OCRv5 Latin models run by
-ONNX Runtime on this Mac (the default: >= <= +- signs kept with a median of 1.00 per document, worst 0.92, and Italian
-accented words 0.98, against 0.77, worst 0.00, and 0.95 for Apple Vision); --motore-ocr ocrmac uses Apple Vision
-instead. Images are always read with OCR (auto).
+OCR engine (comparison of OCR engines, 19-20/12/2026, 66 simulated scan pages): RapidOCR, PP-OCRv5 Latin models run
+by ONNX Runtime on this Mac (the default: >= <= +- signs kept with a median of 1.00 per document, worst 0.92, and
+Italian accented words 0.98, against 0.77, worst 0.00, and 0.95 for Apple Vision); --ocr-engine ocrmac uses Apple
+Vision instead. Images are always read with OCR (auto).
 Tables: TableFormer, ACCURATE mode.
 One JSON line per document on stdout: {"in", "out", "ok", "seconds", "pages", "err"}.
 """
@@ -108,13 +108,13 @@ class TableWarnings(logging.Handler):
 
 def main(argv):
     ocr, figures, engine, per_page = "off", True, "rapidocr", False
-    if argv and argv[0] == "--senza-testo-figure":
+    if argv and argv[0] == "--no-figure-text":
         figures, argv = False, argv[1:]
-    if argv and argv[0] == "--per-pagina":   # also OUT.pagine.json: {page: Markdown of that page}
+    if argv and argv[0] == "--per-page":   # also OUT.pages.json: {page: Markdown of that page}
         per_page, argv = True, argv[1:]
     if len(argv) >= 2 and argv[0] == "--ocr":
         ocr, argv = argv[1], argv[2:]
-    if len(argv) >= 2 and argv[0] == "--motore-ocr":
+    if len(argv) >= 2 and argv[0] == "--ocr-engine":
         engine, argv = argv[1], argv[2:]
     if ocr not in ("off", "auto", "force") or engine not in ("rapidocr", "ocrmac") or not argv or len(argv) % 2:
         print(__doc__, file=sys.stderr)
@@ -148,9 +148,9 @@ def main(argv):
                     print(f"docling_md: figure text skipped for {src} ({type(e).__name__}: {e})", file=sys.stderr)
             with open(dst, "w", encoding="utf-8") as f:
                 f.write(md)
-            if per_page:   # page by page, for converti.py's second-OCR check of MinerU's text
+            if per_page:   # page by page, for convert.py's second-OCR check of MinerU's text
                 pages = {str(p): res.document.export_to_markdown(page_no=p) for p in sorted(res.document.pages)}
-                with open(dst + ".pagine.json", "w", encoding="utf-8") as f:
+                with open(dst + ".pages.json", "w", encoding="utf-8") as f:
                     json.dump(pages, f, ensure_ascii=False)
             rec.update(ok=True, pages=len(res.document.pages), table_warnings=tw.found)
         except Exception as e:  # report and go on with the next document
